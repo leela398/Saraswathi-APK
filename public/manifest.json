@@ -1,0 +1,16 @@
+{
+  "name": "Saraswathi Enterprises — Freight Desk",
+  "short_name": "Freight Desk",
+  "start_url": "/admin",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0f0507",
+  "theme_color": "#461b20",
+  "icons": [
+    {
+      "src": "/saraswathi-logo.png",
+      "sizes": "325x158",
+      "type": "image/png"
+    }
+  ]
+}

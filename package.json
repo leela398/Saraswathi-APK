@@ -1,0 +1,13 @@
+{
+  "name": "saraswathi-freight-desk",
+  "version": "2.0.0",
+  "description": "Saraswathi Enterprises — Freight Desk AI Full-Stack Logistics & Fleet Management App",
+  "main": "server.js",
+  "scripts": {
+    "start": "node --no-warnings server.js",
+    "dev": "node --no-warnings --watch server.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}

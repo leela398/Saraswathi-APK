@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#461b20">
+<title>Saraswathi Enterprises — Freight Desk</title>
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" type="image/png" href="/saraswathi-logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+
+<div class="app" id="app">
+  <aside class="side" id="side" hidden></aside>
+  <div class="main" id="main">
+    <header class="topbar" id="topbar" hidden>
+      <button class="cmd-trigger" data-act="open-cmd" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <span>Quick search trips, trucks, workers…</span>
+        <kbd>Ctrl K</kbd>
+      </button>
+      <div class="topbar-right">
+        <span class="db-badge" id="dbBadge" title="Connected to SQLite backend"><i class="db-dot"></i>Live DB</span>
+        <span class="user-pill" id="adminUserPill"></span>
+        <button class="theme-btn" data-act="toggle-theme" type="button" id="themeBtn" aria-label="Toggle theme" title="Toggle Royal Dark / Daylight theme"></button>
+        <button class="btn sm" data-act="logout" type="button">Logout</button>
+      </div>
+    </header>
+    <div class="main-in">
+      <div id="notice" aria-live="polite"></div>
+      <div id="view"><p class="sub">Loading Freight Desk…</p></div>
+    </div>
+  </div>
+</div>
+
+<div id="drawerHost"></div>
+<div id="cmdHost"></div>
+<div id="toast" role="status" hidden></div>
+
+<script src="/app.js"></script>
+</body>
+</html>

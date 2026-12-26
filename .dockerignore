@@ -1,0 +1,10 @@
+node_modules
+data
+mobile-apk
+customer-apk
+*.apk
+.git
+Freight Desk.html
+Freight Desk.md
+Launch Freight Desk App.bat
+Saraswathi Freight Desk.vbs

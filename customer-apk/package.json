@@ -1,0 +1,12 @@
+{
+  "name": "saraswathi-track-customer-mobile",
+  "version": "2.0.0",
+  "description": "Customer Shipment Tracking APK for Saraswathi Enterprises",
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/core": "^6.1.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "appId": "in.saraswathienterprises.freightdesk",
+  "appName": "Saraswathi Freight Desk",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}

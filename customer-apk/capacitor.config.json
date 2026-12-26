@@ -1,0 +1,12 @@
+{
+  "appId": "in.saraswathienterprises.track",
+  "appName": "Saraswathi Track",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}

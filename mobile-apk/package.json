@@ -1,0 +1,12 @@
+{
+  "name": "saraswathi-freight-desk-mobile",
+  "version": "2.0.0",
+  "description": "Android APK wrapper for Saraswathi Enterprises Freight Desk",
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/core": "^6.1.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2"
+  }
+}
