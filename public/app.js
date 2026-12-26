@@ -155,6 +155,9 @@
   function connectEvents() {
     disconnectEvents();
     if (!S.auth.authenticated || typeof EventSource === "undefined") return;
+    // Skip persistent SSE on Vercel HTTPS deployments (mutations already refresh immediately)
+    var targetHost = getServerUrl() || location.origin;
+    if (/\.vercel\.app$/i.test(targetHost.replace(/^https?:\/\//i, "").split("/")[0])) return;
     var tok = getSessionToken();
     var evUrl = getServerUrl() + "/api/events" + (tok ? "?token=" + encodeURIComponent(tok) : "");
     evtSource = new EventSource(evUrl);
