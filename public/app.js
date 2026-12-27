@@ -31,7 +31,7 @@
   var IS_CUSTOMER_APP = !!window.SE_CUSTOMER_APP;
   var IS_MOBILE_APP = !IS_CUSTOMER_APP && (location.protocol === "capacitor:" || location.protocol === "file:" || !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) || !!window.SE_MOBILE_APP);
   var IS_NATIVE_APP = IS_CUSTOMER_APP || IS_MOBILE_APP;
-  var DEFAULT_SERVER_URL = window.SE_DEFAULT_SERVER_URL || "http://10.7.152.146:3000";
+  var DEFAULT_SERVER_URL = window.SE_DEFAULT_SERVER_URL || "https://saraswathi-freight-desk.vercel.app";
   function getServerUrl() {
     if (!IS_NATIVE_APP) return "";
     var key = IS_CUSTOMER_APP ? "se_cust_server_url" : "se_server_url";
@@ -413,7 +413,7 @@
   function renderAdminLoginPage() {
     var setup = S.auth.needsAdminSetup;
     var serverField = IS_MOBILE_APP
-      ? field("adm-srv", "Server URL (PC Wi-Fi IP or Cloud URL)", '<div style="display:flex;gap:8px"><input id="adm-srv" name="serverUrl" value="' + esc(getServerUrl()) + '" placeholder="http://10.7.152.146:3000" style="flex:1"><button type="button" class="btn sm" data-act="test-server">Test</button></div>')
+      ? field("adm-srv", "Server URL (Cloud HTTPS or PC Wi-Fi IP)", '<div style="display:flex;gap:8px"><input id="adm-srv" name="serverUrl" value="' + esc(getServerUrl()) + '" placeholder="https://saraswathi-freight-desk.vercel.app" style="flex:1"><button type="button" class="btn sm" data-act="test-server">Test</button></div>')
       : "";
     $("#view").innerHTML = '<div class="portal-shell">' +
       '<header class="portal-nav">' +
