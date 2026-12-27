@@ -5,7 +5,7 @@ cd /d "%~dp0"
 :: Check if Freight Desk backend is already listening on 127.0.0.1:3000
 powershell -NoProfile -Command "try { $c = New-Object Net.Sockets.TcpClient('127.0.0.1', 3000); $c.Close(); exit 0 } catch { exit 1 }"
 if %errorlevel% neq 0 (
-  start /min "Freight Desk Backend" cmd /c "node --no-warnings server.js"
+  start /min "Freight Desk Backend" cmd /c "node --no-warnings local-server.js"
   powershell -NoProfile -Command "for($i=0;$i -lt 30;$i++){ try { $c = New-Object Net.Sockets.TcpClient('127.0.0.1', 3000); $c.Close(); exit 0 } catch { Start-Sleep -Milliseconds 250 } }"
 )
 
