@@ -265,8 +265,13 @@
     }
     if (tabName) S.tab = tabName;
     if (S.page === "admin" && S.auth.authenticated) {
-      loadAdminData(false);
-      connectEvents();
+      if (S.loaded) {
+        // Instant 0ms tab switch using already-loaded memory state!
+        renderAll();
+      } else {
+        loadAdminData(false);
+        connectEvents();
+      }
     } else {
       disconnectEvents();
       renderAll();
@@ -365,6 +370,11 @@
           '<div class="brand-card">' +
             '<img src="' + LOGO_URL + '" alt="Saraswathi Enterprises Logo">' +
             '<span class="sub-role">Freight Desk App</span>' +
+            '<div class="mob-top-acts">' +
+              '<button class="btn ghost sm" data-act="sync-now" type="button" title="Refresh data" aria-label="Refresh data" style="padding:6px;min-height:36px;color:var(--gold-bright)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>' +
+              '<button class="theme-btn" data-act="toggle-theme" type="button" aria-label="Toggle theme"></button>' +
+              '<button class="btn sm danger" data-act="logout" type="button" style="min-height:36px;padding:0 10px;border-color:rgba(255,113,113,0.35)">Logout</button>' +
+            '</div>' +
           '</div>' +
           '<nav class="nav" aria-label="Sections">' +
             ADMIN_TABS.map(function (t) {
@@ -496,7 +506,7 @@
       return;
     }
     if (!list.length) { host.innerHTML = '<div class="panel empty"><p>No trips match this filter.</p></div>'; return; }
-    host.innerHTML = '<div class="tbl"><table><thead><tr><th>Trip</th><th>Route & Cargo</th><th>Truck</th><th>Crew</th><th>Customer</th><th>Schedule</th><th class="num">Freight</th><th>Status</th><th></th></tr></thead><tbody>' +
+    var deskHTML = '<div class="tbl desk-only"><table><thead><tr><th>Trip</th><th>Route & Cargo</th><th>Truck</th><th>Crew</th><th>Customer</th><th>Schedule</th><th class="num">Freight</th><th>Status</th><th></th></tr></thead><tbody>' +
       list.map(function (t) {
         var d = S.workerMap[t.driverId], h = S.workerMap[t.helperId];
         var overdue = (t.status === "in_transit" || t.status === "scheduled") && t.eta && t.eta < today;
@@ -508,6 +518,27 @@
           '<td><select class="pill s-' + esc(t.status) + '" data-act="trip-status" data-id="' + esc(t.id) + '" aria-label="Status for ' + esc(t.ref) + '">' + statusOptions(t.status) + "</select></td>" +
           '<td class="acts"><button class="btn ghost sm" data-act="trip-edit" data-id="' + esc(t.id) + '">Edit</button><button class="btn ghost sm danger" data-act="del" data-col="trips" data-id="' + esc(t.id) + '">Delete</button></td></tr>';
       }).join("") + "</tbody></table></div>";
+
+    var mobHTML = '<div class="m-list">' + list.map(function (t) {
+      var d = S.workerMap[t.driverId], h = S.workerMap[t.helperId];
+      var overdue = (t.status === "in_transit" || t.status === "scheduled") && t.eta && t.eta < today;
+      return '<article class="m-card">' +
+        '<div class="m-card-top"><div><b class="mono" style="color:var(--gold)">' + esc(t.ref) + '</b><div class="m-card-title">' + esc(t.customer) + '</div></div>' + (overdue ? '<span class="pill s-delayed">Overdue</span>' : plate(t.truck)) + '</div>' +
+        '<div class="m-card-route"><span>' + esc(t.from) + '</span><span class="arrow">→</span><span>' + esc(t.to) + '</span></div>' +
+        '<div class="m-card-meta">' +
+          '<div><small>Crew</small><b>' + esc(d ? d.name : t.driverName || "—") + (h ? " + " + esc(h.name) : "") + '</b></div>' +
+          '<div><small>Freight</small><b class="mono">' + (t.freight ? inr.format(+t.freight) : "—") + '</b></div>' +
+          '<div><small>Dispatch</small><b>' + fmtDate(t.date) + '</b></div>' +
+          '<div><small>ETA</small><b>' + fmtDate(t.eta) + '</b></div>' +
+        '</div>' +
+        '<div class="m-card-acts">' +
+          '<select class="pill s-' + esc(t.status) + '" data-act="trip-status" data-id="' + esc(t.id) + '" aria-label="Status for ' + esc(t.ref) + '">' + statusOptions(t.status) + '</select>' +
+          '<button class="btn sm" data-act="trip-edit" data-id="' + esc(t.id) + '">Edit</button>' +
+          '<button class="btn sm danger" data-act="del" data-col="trips" data-id="' + esc(t.id) + '">Delete</button>' +
+        '</div></article>';
+    }).join("") + '</div>';
+
+    host.innerHTML = deskHTML + mobHTML;
   }
 
   function openTripDrawer(t) {
@@ -538,11 +569,14 @@
   async function saveTrip(form) {
     var fd = Object.fromEntries(new FormData(form)), id = form.dataset.id;
     try {
-      if (id) await api("/api/trips/" + encodeURIComponent(id), { method: "PUT", body: JSON.stringify(fd) });
-      else await api("/api/trips", { method: "POST", body: JSON.stringify(fd) });
+      var saved = id
+        ? await api("/api/trips/" + encodeURIComponent(id), { method: "PUT", body: JSON.stringify(fd) })
+        : await api("/api/trips", { method: "POST", body: JSON.stringify(fd) });
+      var idx = S.trips.findIndex(function (x) { return x.id === saved.id; });
+      if (idx >= 0) S.trips[idx] = saved; else S.trips.unshift(saved);
       closeDrawer();
-      await loadAdminData(true);
-      toast("Trip saved to database");
+      refreshAdminView();
+      toast("Trip saved");
     } catch (e) {
       var m = $("#formMsg"); if (m) m.textContent = e.message || "Could not save trip.";
     }
@@ -610,11 +644,14 @@
   async function saveTruck(form) {
     var fd = Object.fromEntries(new FormData(form)), id = form.dataset.id;
     try {
-      if (id) await api("/api/trucks/" + encodeURIComponent(id), { method: "PUT", body: JSON.stringify(fd) });
-      else await api("/api/trucks", { method: "POST", body: JSON.stringify(fd) });
+      var saved = id
+        ? await api("/api/trucks/" + encodeURIComponent(id), { method: "PUT", body: JSON.stringify(fd) })
+        : await api("/api/trucks", { method: "POST", body: JSON.stringify(fd) });
+      var idx = S.trucks.findIndex(function (x) { return x.id === saved.id; });
+      if (idx >= 0) S.trucks[idx] = saved; else S.trucks.push(saved);
       closeDrawer();
-      await loadAdminData(true);
-      toast("Truck saved to database");
+      refreshAdminView();
+      toast("Truck saved");
     } catch (e) {
       var m = $("#formMsg"); if (m) m.textContent = e.message || "Could not save truck.";
     }
@@ -644,13 +681,32 @@
       return;
     }
     if (!list.length) { host.innerHTML = '<div class="panel empty"><p>No workers match this filter.</p></div>'; return; }
-    host.innerHTML = '<div class="tbl"><table><thead><tr><th>Name</th><th>Role</th><th>Phone</th><th>Assigned Truck</th><th>Pay</th><th class="num">Trips (Mo)</th><th class="num">Earned</th><th></th></tr></thead><tbody>' +
+    var deskHTML = '<div class="tbl desk-only"><table><thead><tr><th>Name</th><th>Role</th><th>Phone</th><th>Assigned Truck</th><th>Pay</th><th class="num">Trips (Mo)</th><th class="num">Earned</th><th></th></tr></thead><tbody>' +
       list.map(function (w) {
         var p = payFor(w, thisMonth());
         return "<tr><td><b>" + esc(w.name) + '</b><div class="sub">Joined ' + fmtDate(w.joined) + "</div></td><td>" + esc(w.role) + '</td><td class="nowrap">' + esc(w.phone || "—") + "</td><td>" + plate(w.truck) +
           '</td><td>' + esc(payTerms(w)) + '</td><td class="num">' + p.n + '</td><td class="num"><b>' + inr.format(p.total) + '</b></td>' +
           '<td class="acts"><button class="btn ghost sm" data-act="worker-trips" data-w="' + esc(w.id) + '">Statement</button><button class="btn ghost sm" data-act="worker-edit" data-id="' + esc(w.id) + '">Edit</button><button class="btn ghost sm danger" data-act="del" data-col="workers" data-id="' + esc(w.id) + '">Delete</button></td></tr>';
       }).join("") + "</tbody></table></div>";
+
+    var mobHTML = '<div class="m-list">' + list.map(function (w) {
+      var p = payFor(w, thisMonth());
+      return '<article class="m-card">' +
+        '<div class="m-card-top"><div><div class="m-card-title">' + esc(w.name) + '</div><div class="sub">' + esc(w.role) + ' · Joined ' + fmtDate(w.joined) + '</div></div>' + plate(w.truck) + '</div>' +
+        '<div class="m-card-meta">' +
+          '<div><small>Phone</small><b>' + esc(w.phone || "—") + '</b></div>' +
+          '<div><small>Pay Rate</small><b>' + esc(payTerms(w)) + '</b></div>' +
+          '<div><small>Trips (Mo)</small><b class="mono">' + p.n + '</b></div>' +
+          '<div><small>Earned</small><b class="mono">' + inr.format(p.total) + '</b></div>' +
+        '</div>' +
+        '<div class="m-card-acts">' +
+          '<button class="btn sm" data-act="worker-trips" data-w="' + esc(w.id) + '">Statement</button>' +
+          '<button class="btn sm" data-act="worker-edit" data-id="' + esc(w.id) + '">Edit</button>' +
+          '<button class="btn sm danger" data-act="del" data-col="workers" data-id="' + esc(w.id) + '">Delete</button>' +
+        '</div></article>';
+    }).join("") + '</div>';
+
+    host.innerHTML = deskHTML + mobHTML;
   }
   function openWorkerDrawer(w) {
     var rOpts = ROLES.map(function (r) { return "<option" + (r === (w.role || "Driver") ? " selected" : "") + ">" + r + "</option>"; }).join("");
@@ -680,11 +736,19 @@
   async function saveWorker(form) {
     var fd = Object.fromEntries(new FormData(form)), id = form.dataset.id;
     try {
-      if (id) await api("/api/workers/" + encodeURIComponent(id), { method: "PUT", body: JSON.stringify(fd) });
-      else await api("/api/workers", { method: "POST", body: JSON.stringify(fd) });
+      var saved = id
+        ? await api("/api/workers/" + encodeURIComponent(id), { method: "PUT", body: JSON.stringify(fd) })
+        : await api("/api/workers", { method: "POST", body: JSON.stringify(fd) });
+      var idx = S.workers.findIndex(function (x) { return x.id === saved.id; });
+      if (idx >= 0) {
+        S.workers[idx] = saved;
+        S.trips.forEach(function (t) { if (t.driverId === saved.id) t.driverName = saved.name; });
+      } else {
+        S.workers.push(saved);
+      }
       closeDrawer();
-      await loadAdminData(true);
-      toast("Worker saved to database");
+      refreshAdminView();
+      toast("Worker saved");
     } catch (e) {
       var m = $("#formMsg"); if (m) m.textContent = e.message || "Could not save worker.";
     }
@@ -716,19 +780,38 @@
 
     var host = $("#listHost");
     if (!rows.length) { host.innerHTML = '<div class="panel empty"><p>No workers active for this month.</p></div>'; return; }
-    host.innerHTML = '<div class="tbl"><table><thead><tr><th>Worker</th><th class="num">Trips</th><th class="num">Pay per trip</th><th class="num">Total</th><th>Status</th><th>Credited On</th><th></th></tr></thead><tbody>' +
+    var deskHTML = '<div class="tbl desk-only"><table><thead><tr><th>Worker</th><th class="num">Trips</th><th class="num">Pay per trip</th><th class="num">Total</th><th>Status</th><th>Credited On</th><th></th></tr></thead><tbody>' +
       rows.map(function (r) {
         return "<tr><td><b>" + esc(r.w.name) + '</b><div class="sub">' + esc(r.w.role) + '</div></td><td class="num">' + r.p.n + '</td><td class="num">' + inr.format(r.p.rate) + '</td><td class="num"><b>' + inr.format(r.amount) + '</b></td>' +
           '<td><span class="pill s-' + (r.paid ? "paid" : "pending") + '">' + (r.paid ? "Paid" : "Pending") + '</span></td><td class="nowrap">' + (r.paid ? fmtDate(r.paidOn) : "—") +
           '</td><td class="acts"><button class="btn ghost sm" data-act="sal-trips" data-w="' + esc(r.w.id) + '">Statement</button>' +
           (r.paid ? '<button class="btn ghost sm" data-act="sal-undo" data-w="' + esc(r.w.id) + '">Mark unpaid</button>' : '<button class="btn sm primary" data-act="sal-pay" data-w="' + esc(r.w.id) + '">Mark paid</button>') + "</td></tr>";
       }).join("") + "</tbody></table></div>";
+
+    var mobHTML = '<div class="m-list">' + rows.map(function (r) {
+      return '<article class="m-card">' +
+        '<div class="m-card-top"><div><div class="m-card-title">' + esc(r.w.name) + '</div><div class="sub">' + esc(r.w.role) + '</div></div><span class="pill s-' + (r.paid ? "paid" : "pending") + '">' + (r.paid ? "Paid" : "Pending") + '</span></div>' +
+        '<div class="m-card-meta">' +
+          '<div><small>Trips</small><b class="mono">' + r.p.n + ' × ' + inr.format(r.p.rate) + '</b></div>' +
+          '<div><small>Total</small><b class="mono">' + inr.format(r.amount) + '</b></div>' +
+          '<div><small>Credited On</small><b>' + (r.paid ? fmtDate(r.paidOn) : "—") + '</b></div>' +
+        '</div>' +
+        '<div class="m-card-acts">' +
+          '<button class="btn sm" data-act="sal-trips" data-w="' + esc(r.w.id) + '">Statement</button>' +
+          (r.paid ? '<button class="btn sm" data-act="sal-undo" data-w="' + esc(r.w.id) + '">Mark unpaid</button>' : '<button class="btn sm primary" data-act="sal-pay" data-w="' + esc(r.w.id) + '">Mark paid</button>') +
+        '</div></article>';
+    }).join("") + '</div>';
+
+    host.innerHTML = deskHTML + mobHTML;
   }
   async function setSalary(w, paid) {
     var key = w.id + "_" + S.month; if (busy.has(key)) return; busy.add(key);
     try {
-      await api("/api/salaries/" + encodeURIComponent(w.id) + "/" + encodeURIComponent(S.month), { method: "PUT", body: JSON.stringify({ paid: paid }) });
-      await loadAdminData(true);
+      var saved = await api("/api/salaries/" + encodeURIComponent(w.id) + "/" + encodeURIComponent(S.month), { method: "PUT", body: JSON.stringify({ paid: paid }) });
+      S.salaries[saved.id] = saved;
+      var idx = S.salaryList.findIndex(function (x) { return x.id === saved.id; });
+      if (idx >= 0) S.salaryList[idx] = saved; else S.salaryList.push(saved);
+      updateSalaries();
       toast(paid ? "Marked as paid" : "Marked as pending");
     } catch (e) { toast(e.message || "Could not update salary."); } finally { busy.delete(key); }
   }
@@ -792,9 +875,10 @@
       coverage: (fd.coverage || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean)
     };
     try {
-      await api("/api/company", { method: "PUT", body: JSON.stringify(doc) });
+      var saved = await api("/api/company", { method: "PUT", body: JSON.stringify(doc) });
+      S.co = saved || doc;
       closeDrawer();
-      await loadAdminData(true);
+      refreshAdminView();
       toast("Company details saved");
     } catch (e) { var m = $("#formMsg"); if (m) m.textContent = e.message || "Could not save profile."; }
   }
@@ -917,6 +1001,13 @@
       return;
     }
 
+    if (act === "sync-now") {
+      toast("Refreshing…");
+      await loadAdminData(true);
+      toast("Synced");
+      return;
+    }
+
     if (act === "logout") {
       try { await api("/api/auth/logout", { method: "POST" }); } catch (err) {}
       setSessionToken("");
@@ -955,10 +1046,18 @@
 
     if (act === "del") {
       if (!arm(b, "Confirm delete")) return;
+      var col = b.dataset.col;
       try {
-        await api("/api/" + encodeURIComponent(b.dataset.col) + "/" + encodeURIComponent(id), { method: "DELETE" });
-        await loadAdminData(true);
-        toast("Deleted from database");
+        await api("/api/" + encodeURIComponent(col) + "/" + encodeURIComponent(id), { method: "DELETE" });
+        if (col === "trips") S.trips = S.trips.filter(function (x) { return x.id !== id; });
+        else if (col === "trucks") S.trucks = S.trucks.filter(function (x) { return x.id !== id; });
+        else if (col === "workers") {
+          S.workers = S.workers.filter(function (x) { return x.id !== id; });
+          S.salaryList = S.salaryList.filter(function (x) { return x.workerId !== id; });
+          Object.keys(S.salaries).forEach(function (k) { if (S.salaries[k].workerId === id) delete S.salaries[k]; });
+        }
+        refreshAdminView();
+        toast("Deleted");
       } catch (err) { toast(err.message || "Delete failed"); }
       return;
     }
@@ -983,11 +1082,21 @@
   document.addEventListener("change", async function (e) {
     var el = e.target;
     if (el.matches('[data-act="trip-status"]')) {
+      var tid = el.dataset.id;
+      var newStatus = el.value;
+      var localTrip = S.trips.find(function (x) { return x.id === tid; });
+      var prevStatus = localTrip ? localTrip.status : null;
+      if (localTrip) { localTrip.status = newStatus; updateTrips(); }
       try {
-        await api("/api/trips/" + encodeURIComponent(el.dataset.id) + "/status", { method: "PATCH", body: JSON.stringify({ status: el.value }) });
-        await loadAdminData(true);
+        var saved = await api("/api/trips/" + encodeURIComponent(tid) + "/status", { method: "PATCH", body: JSON.stringify({ status: newStatus }) });
+        var idx = S.trips.findIndex(function (x) { return x.id === saved.id; });
+        if (idx >= 0) S.trips[idx] = saved;
+        updateTrips();
         toast("Status updated");
-      } catch (err) { toast(err.message || "Update failed"); }
+      } catch (err) {
+        if (localTrip && prevStatus) { localTrip.status = prevStatus; updateTrips(); }
+        toast(err.message || "Update failed");
+      }
     } else if (el.id === "salMonth") { S.month = el.value || S.month; updateSalaries(); }
     else if (el.id === "tripSort") { S.tripSort = el.value; updateTrips(); }
   });
