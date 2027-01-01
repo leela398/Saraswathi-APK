@@ -1,6 +1,10 @@
 const crypto = require("node:crypto");
 const { neon } = require("@neondatabase/serverless");
 
+const APP_VERSION = "2.2.0";
+const APP_UPDATE_NOTES = "Smooth Android scrolling, crisp mobile cards, and direct in-app updates.";
+const APP_WEB_URL = "https://saraswathi-freight-desk.vercel.app";
+
 /* ============================================================================
    NEON POSTGRES LAZY CONNECTION (SAFE WHEN ENV VARS AREN'T SET YET)
    ============================================================================ */
@@ -504,10 +508,21 @@ module.exports = async function handler(req, res) {
     if (method === "GET" && p === "/api/health") {
       const hasDb = !!getDbUrl();
       if (!hasDb) {
-        return sendJSON(res, 503, { ok: false, db: "postgres", error: "DATABASE_URL not configured", timestamp: Date.now() });
+        return sendJSON(res, 503, { ok: false, db: "postgres", version: APP_VERSION, error: "DATABASE_URL not configured", timestamp: Date.now() });
       }
       await ensureSchema();
-      return sendJSON(res, 200, { ok: true, db: "postgres", timestamp: Date.now() });
+      return sendJSON(res, 200, { ok: true, db: "postgres", version: APP_VERSION, timestamp: Date.now() });
+    }
+
+    if (method === "GET" && p === "/api/version") {
+      return sendJSON(res, 200, {
+        version: APP_VERSION,
+        notes: APP_UPDATE_NOTES,
+        webUrl: APP_WEB_URL,
+        apkAdminUrl: process.env.APK_ADMIN_URL || "",
+        apkCustomerUrl: process.env.APK_CUSTOMER_URL || "",
+        timestamp: Date.now()
+      });
     }
 
     if (method === "GET" && p === "/api/events") {

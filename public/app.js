@@ -28,6 +28,7 @@
   function truckKey(n) { return String(n || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); }
 
   var LOGO_URL = "/saraswathi-logo.png";
+  var APP_VERSION = "2.2.0";
   var IS_CUSTOMER_APP = !!window.SE_CUSTOMER_APP;
   var IS_MOBILE_APP = !IS_CUSTOMER_APP && (location.protocol === "capacitor:" || location.protocol === "file:" || !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) || !!window.SE_MOBILE_APP);
   var IS_NATIVE_APP = IS_CUSTOMER_APP || IS_MOBILE_APP;
@@ -90,6 +91,8 @@
     month: thisMonth(),
     trackQ: "",
     trackRes: null,
+    updateInfo: null,
+    updateDismissed: false,
     theme: localStorage.getItem("se_theme") || "dark"
   };
   var busy = new Set();
@@ -125,6 +128,99 @@
     }).join("");
   }
   function coName() { return S.co.name || "Saraswathi Enterprises"; }
+
+  function isNewerVersion(remote, local) {
+    if (!remote || !local || remote === local) return false;
+    var a = String(remote).split(".").map(function (x) { return parseInt(x, 10) || 0; });
+    var b = String(local).split(".").map(function (x) { return parseInt(x, 10) || 0; });
+    for (var i = 0; i < Math.max(a.length, b.length); i++) {
+      if ((a[i] || 0) > (b[i] || 0)) return true;
+      if ((a[i] || 0) < (b[i] || 0)) return false;
+    }
+    return false;
+  }
+
+  function renderUpdateBanner() {
+    var host = $("#updateHost");
+    if (!host) return;
+    var info = S.updateInfo;
+    if (!info || S.updateDismissed || !isNewerVersion(info.version, APP_VERSION)) {
+      host.innerHTML = "";
+      return;
+    }
+    var notes = info.notes ? esc(info.notes) : "Tap Update Now to get the latest improvements.";
+    host.innerHTML =
+      '<div class="update-banner" role="alert">' +
+        '<span class="u-dot" aria-hidden="true"></span>' +
+        '<div class="u-body"><b>New update available · v' + esc(info.version) + '</b><small>' + notes + '</small></div>' +
+        '<div class="u-acts">' +
+          '<button class="btn sm" data-act="dismiss-update" type="button">Later</button>' +
+          '<button class="btn sm primary" data-act="apply-update" type="button">Update Now</button>' +
+        '</div>' +
+      '</div>';
+  }
+
+  async function checkForAppUpdate(manual) {
+    try {
+      var url = getServerUrl() + "/api/version?_t=" + Date.now();
+      var res = await fetch(url, { cache: "no-store" });
+      if (!res.ok) { if (manual) toast("Could not check for updates"); return; }
+      var info = await res.json();
+      if (info && isNewerVersion(info.version, APP_VERSION)) {
+        S.updateInfo = info;
+        if (manual) S.updateDismissed = false;
+        renderUpdateBanner();
+        if (manual) toast("Update v" + info.version + " is available!");
+      } else {
+        S.updateInfo = null;
+        renderUpdateBanner();
+        if (manual) toast("You are on the latest version (v" + APP_VERSION + ")");
+      }
+    } catch (e) {
+      if (manual) toast("Could not reach update server");
+    }
+  }
+
+  function applyAppUpdate() {
+    var info = S.updateInfo || {};
+    if (IS_NATIVE_APP) {
+      var dl = IS_CUSTOMER_APP ? (info.apkCustomerUrl || info.webUrl) : (info.apkAdminUrl || info.webUrl);
+      var target = dl || getServerUrl() || "https://saraswathi-freight-desk.vercel.app";
+      if (!IS_CUSTOMER_APP && target.indexOf("/admin") < 0 && !/\.apk(\?|$)/i.test(target)) target = target.replace(/\/+$/, "") + "/admin";
+      try { window.open(target, "_system"); } catch (e) { location.href = target; }
+      toast("Opening latest update…");
+      return;
+    }
+    var reload = function () {
+      var u = new URL(location.href);
+      u.searchParams.set("_v", (info.version || Date.now()));
+      location.replace(u.toString());
+    };
+    if (window.caches && caches.keys) {
+      caches.keys().then(function (keys) {
+        return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+      }).then(reload).catch(reload);
+    } else {
+      reload();
+    }
+  }
+
+  function updateNavBadge() {
+    var activeCount = S.trips.filter(function (t) { return t.status === "in_transit" || t.status === "delayed"; }).length;
+    var btn = document.querySelector('.nav button[data-t="trips"]');
+    if (!btn) return;
+    var badge = btn.querySelector(".nav-badge");
+    if (activeCount > 0) {
+      if (!badge) {
+        badge = document.createElement("span");
+        badge.className = "nav-badge";
+        btn.appendChild(badge);
+      }
+      badge.textContent = String(activeCount);
+    } else if (badge) {
+      badge.remove();
+    }
+  }
 
   /* ==========================================================================
      API & REAL-TIME SSE
@@ -232,9 +328,14 @@
       S.loaded = true;
       S.dbOk = true;
       S.err = "";
+      var dbB = $("#dbBadge");
+      if (dbB) { dbB.className = "db-badge"; dbB.innerHTML = '<i class="db-dot"></i>Live DB'; }
       if (!quiet) renderAll(); else refreshAdminView();
     } catch (e) {
+      S.dbOk = false;
       S.err = e.message || "Failed to load data.";
+      var dbErr = $("#dbBadge");
+      if (dbErr) { dbErr.className = "db-badge err"; dbErr.innerHTML = '<i class="db-dot"></i>Offline'; }
       renderAll();
     }
   }
@@ -481,6 +582,7 @@
       '<input id="tripSearch" type="search" placeholder="Search ID, route, truck, client…" value="' + esc(S.q) + '"></div><div id="listHost"></div>';
   }
   function updateTrips() {
+    updateNavBadge();
     var counts = { all: S.trips.length };
     Object.keys(STATUS).forEach(function (k) { counts[k] = S.trips.filter(function (t) { return t.status === k; }).length; });
     document.querySelectorAll("[data-count]").forEach(function (el) { el.textContent = counts[el.dataset.count]; });
@@ -842,7 +944,11 @@
   function mountCompany() {
     return '<div class="head"><div><h1>Company</h1><div class="sub">Your name, founder message and contact details shown to customers on the tracking page.</div></div><span class="grow"></span>' +
       '<button class="btn" data-act="copy-track-link">Copy Customer Link</button><button class="btn primary" data-act="co-edit">Edit company details</button></div>' +
-      '<div class="preview"><div class="preview-cap">What customers see below their shipment lookup</div><div id="aboutHost"></div></div>';
+      '<div class="preview"><div class="preview-cap">What customers see below their shipment lookup</div><div id="aboutHost"></div></div>' +
+      '<div class="panel" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
+        '<div><b>App Version v' + esc(APP_VERSION) + '</b><div class="sub">Automatically checks for new updates when you open the app.</div></div>' +
+        '<button class="btn sm" data-act="check-update" type="button">Check for updates</button>' +
+      '</div>';
   }
   function updateCompany() { var h = $("#aboutHost"); if (h) h.innerHTML = aboutHTML(S.co); }
   function openCompanyDrawer(co) {
@@ -980,12 +1086,24 @@
     if (act === "cust-server-cfg") {
       openDrawer("Tracking Server Connection",
         '<form class="form" data-form="cust-server" autocomplete="off">' +
-          field("cust-srv-inp", "Server URL", '<input id="cust-srv-inp" name="serverUrl" required value="' + esc(getServerUrl()) + '" placeholder="https://your-app.onrender.com">') +
+          field("cust-srv-inp", "Server URL", '<input id="cust-srv-inp" name="serverUrl" required value="' + esc(getServerUrl()) + '" placeholder="https://saraswathi-freight-desk.vercel.app">') +
           '<div class="row"><button class="btn primary" type="submit">Save & Reconnect</button><button class="btn" type="button" data-act="close-drawer">Cancel</button></div>' +
-        "</form>"
+        "</form>" +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:12px;border-top:1px solid var(--line);flex-wrap:wrap">' +
+          '<span class="sub">App Version <b>v' + esc(APP_VERSION) + '</b></span>' +
+          '<button class="btn sm" type="button" data-act="check-update">Check for updates</button>' +
+        '</div>'
       );
       return;
     }
+
+    if (act === "check-update") {
+      toast("Checking for updates…");
+      await checkForAppUpdate(true);
+      return;
+    }
+    if (act === "apply-update") { applyAppUpdate(); return; }
+    if (act === "dismiss-update") { S.updateDismissed = true; renderUpdateBanner(); return; }
 
     if (act === "test-server") {
       var srvInp = $("#adm-srv");
@@ -1026,7 +1144,8 @@
       return;
     }
     if (act === "copy-track-link") {
-      try { await navigator.clipboard.writeText(location.origin + "/"); toast("Customer tracking link copied"); } catch (err) { toast(location.origin + "/"); }
+      var shareUrl = (getServerUrl() || location.origin).replace(/\/+$/, "") + "/";
+      try { await navigator.clipboard.writeText(shareUrl); toast("Customer tracking link copied"); } catch (err) { toast(shareUrl); }
       return;
     }
 
@@ -1156,4 +1275,9 @@
   });
 
   refreshSession(true);
+  checkForAppUpdate(false);
+  setInterval(function () { checkForAppUpdate(false); }, 300000);
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") checkForAppUpdate(false);
+  });
 })();

@@ -509,7 +509,18 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (method === "GET" && p === "/api/health") {
-      return sendJSON(res, 200, { ok: true, db: "sqlite", path: DB_PATH, timestamp: Date.now() });
+      return sendJSON(res, 200, { ok: true, db: "sqlite", version: "2.2.0", path: DB_PATH, timestamp: Date.now() });
+    }
+
+    if (method === "GET" && p === "/api/version") {
+      return sendJSON(res, 200, {
+        version: "2.2.0",
+        notes: "Smooth Android scrolling, crisp mobile cards, and direct in-app updates.",
+        webUrl: "",
+        apkAdminUrl: "",
+        apkCustomerUrl: "",
+        timestamp: Date.now()
+      });
     }
 
     /* ---------------- ADMIN PROTECTED ROUTES ---------------- */
